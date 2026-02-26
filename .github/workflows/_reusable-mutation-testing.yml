@@ -146,6 +146,7 @@ jobs:
           echo "Target project: ${{ inputs.project }}"
 
           STRYKER_ARGS="--project ${{ inputs.project }}"
+          STRYKER_ARGS="$STRYKER_ARGS --test-project ${{ inputs.test-project }}"
           STRYKER_ARGS="$STRYKER_ARGS --mutation-level ${ML}"
           STRYKER_ARGS="$STRYKER_ARGS --max-concurrent-test-runners 4"
 
