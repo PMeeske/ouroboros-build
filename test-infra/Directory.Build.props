@@ -1,0 +1,21 @@
+<Project>
+  <!--
+    Skip the .build/Directory.Build.props (which resolves cross-layer paths
+    relative to the .build submodule — wrong when nested as libs/foundation/.build).
+    Instead, walk up to the repo root that contains the .build submodule.
+
+    MSBuild auto-discovery would find .build/Directory.Build.props (our parent),
+    so we explicitly import from two levels up (the consuming repo's root).
+  -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)..\..\'))" />
+
+  <!--
+    When .build is embedded inside a foundation repo (e.g. the foundation repo itself,
+    or engine/libs/foundation/.build), the parent repo IS foundation and won't set
+    OuroborosFoundation. Detect this and set it explicitly.
+  -->
+  <PropertyGroup>
+    <!-- Layout: .build is direct child of foundation repo → ../src/ is foundation src -->
+    <OuroborosFoundation Condition="'$(OuroborosFoundation)' == '' AND Exists('$(MSBuildThisFileDirectory)..\..\src\Ouroboros.Core\Ouroboros.Core.csproj')">$(MSBuildThisFileDirectory)..\..\src</OuroborosFoundation>
+  </PropertyGroup>
+</Project>
