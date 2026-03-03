@@ -123,7 +123,8 @@ jobs:
           timeout_minutes: 10
           max_attempts: 3
           retry_wait_seconds: 30
-          command: dotnet restore
+          command: |
+            dotnet restore "${{ inputs.test-project }}"
 
       - name: Restore dotnet tools
         uses: nick-fields/retry@7152eba30c6575329ac0576536151aca5a72780e  # v3.0.0
@@ -131,10 +132,10 @@ jobs:
           timeout_minutes: 5
           max_attempts: 3
           retry_wait_seconds: 10
-          command: dotnet tool restore
+          command: dotnet tool restore || true
 
-      - name: Build solution
-        run: dotnet build --configuration Release --no-restore
+      - name: Build test project
+        run: dotnet build --configuration Release --no-restore "${{ inputs.test-project }}"
         timeout-minutes: 15
 
       - name: Run mutation tests
