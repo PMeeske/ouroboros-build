@@ -1,0 +1,118 @@
+# Reusable workflow for updating coverage badges via gist
+# Called by sub-repo CI workflows after test+coverage completes
+#
+# Prerequisites:
+#   1. Create a gist at https://gist.github.com (any content, single file)
+#   2. Copy the gist ID from the URL
+#   3. Create a repo secret GIST_TOKEN with a PAT that has gist scope
+#   4. Pass the gist-id and coverage percentage from the test workflow output
+
+name: Reusable Coverage Badge
+
+on:
+  workflow_call:
+    inputs:
+      coverage-percentage:
+        description: 'Coverage percentage (e.g. 40.9)'
+        required: true
+        type: string
+      tests-passed:
+        description: 'Number of tests passed'
+        required: false
+        type: string
+        default: ''
+      tests-failed:
+        description: 'Number of tests failed'
+        required: false
+        type: string
+        default: '0'
+      badge-filename:
+        description: 'Filename for the badge JSON in the gist (e.g. ouroboros-foundation-coverage.json)'
+        required: true
+        type: string
+      tests-badge-filename:
+        description: 'Filename for the tests badge JSON in the gist (e.g. ouroboros-foundation-tests.json)'
+        required: false
+        type: string
+        default: ''
+      gist-id:
+        description: 'GitHub Gist ID for storing badge JSON'
+        required: true
+        type: string
+      repo-name:
+        description: 'Repository display name for the badge label'
+        required: false
+        type: string
+        default: 'coverage'
+    secrets:
+      gist-token:
+        description: 'PAT with gist scope for updating the badge gist'
+        required: true
+
+jobs:
+  update-badge:
+    name: Update Coverage Badge
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Only update badges on the default branch (not PRs)
+    if: github.event_name == 'push' || github.event_name == 'repository_dispatch' || github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Determine badge color
+        id: badge-color
+        run: |
+          COVERAGE="${{ inputs.coverage-percentage }}"
+          COVERAGE_INT=${COVERAGE%%.*}
+
+          if [ "$COVERAGE_INT" -ge 90 ]; then
+            echo "color=brightgreen" >> $GITHUB_OUTPUT
+          elif [ "$COVERAGE_INT" -ge 75 ]; then
+            echo "color=green" >> $GITHUB_OUTPUT
+          elif [ "$COVERAGE_INT" -ge 60 ]; then
+            echo "color=yellowgreen" >> $GITHUB_OUTPUT
+          elif [ "$COVERAGE_INT" -ge 40 ]; then
+            echo "color=yellow" >> $GITHUB_OUTPUT
+          elif [ "$COVERAGE_INT" -ge 20 ]; then
+            echo "color=orange" >> $GITHUB_OUTPUT
+          else
+            echo "color=red" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Update coverage badge
+        uses: schneegans/dynamic-badges-action@e9a478b16159b4d31420099ba146cdc50f134483  # v1.7.0
+        with:
+          auth: ${{ secrets.gist-token }}
+          gistID: ${{ inputs.gist-id }}
+          filename: ${{ inputs.badge-filename }}
+          label: ${{ inputs.repo-name }}
+          message: "${{ inputs.coverage-percentage }}%"
+          color: ${{ steps.badge-color.outputs.color }}
+          namedLogo: dotnet
+          logoColor: white
+
+      - name: Update tests badge
+        if: inputs.tests-badge-filename != '' && inputs.tests-passed != ''
+        uses: schneegans/dynamic-badges-action@e9a478b16159b4d31420099ba146cdc50f134483  # v1.7.0
+        with:
+          auth: ${{ secrets.gist-token }}
+          gistID: ${{ inputs.gist-id }}
+          filename: ${{ inputs.tests-badge-filename }}
+          label: tests
+          message: "${{ inputs.tests-passed }} passed${{ inputs.tests-failed != '0' && format(' | {0} failed', inputs.tests-failed) || '' }}"
+          color: "${{ inputs.tests-failed != '0' && 'red' || 'brightgreen' }}"
+          namedLogo: checkmarx
+          logoColor: white
+
+      - name: Write badge summary
+        run: |
+          echo "## Coverage Badge Updated" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Metric | Value |" >> $GITHUB_STEP_SUMMARY
+          echo "| ------ | ----- |" >> $GITHUB_STEP_SUMMARY
+          echo "| Coverage | ${{ inputs.coverage-percentage }}% |" >> $GITHUB_STEP_SUMMARY
+          if [ -n "${{ inputs.tests-passed }}" ]; then
+            echo "| Tests Passed | ${{ inputs.tests-passed }} |" >> $GITHUB_STEP_SUMMARY
+            echo "| Tests Failed | ${{ inputs.tests-failed }} |" >> $GITHUB_STEP_SUMMARY
+          fi
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Badge endpoint: \`https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/${{ github.repository_owner }}/${{ inputs.gist-id }}/raw/${{ inputs.badge-filename }}\`" >> $GITHUB_STEP_SUMMARY
