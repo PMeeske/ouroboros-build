@@ -1,11 +1,16 @@
-# Reusable workflow for updating coverage badges via gist
+# Reusable workflow for updating coverage badges via a dedicated branch
 # Called by sub-repo CI workflows after test+coverage completes
 #
+# How it works:
+#   1. Generates shields.io-compatible JSON badge files
+#   2. Commits them to an orphan 'badges' branch in the calling repo
+#   3. Badges are served via raw.githubusercontent.com — no gist or PAT required
+#
+# Badge URL pattern:
+#   https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/<owner>/<repo>/badges/<filename>
+#
 # Prerequisites:
-#   1. Create a gist at https://gist.github.com (any content, single file)
-#   2. Copy the gist ID from the URL
-#   3. Create a repo secret GIST_TOKEN with a PAT that has gist scope
-#   4. Pass the gist-id and coverage percentage from the test workflow output
+#   - The calling workflow must have `contents: write` permission
 
 name: Reusable Coverage Badge
 
@@ -27,27 +32,22 @@ on:
         type: string
         default: '0'
       badge-filename:
-        description: 'Filename for the badge JSON in the gist (e.g. ouroboros-foundation-coverage.json)'
+        description: 'Filename for the badge JSON (e.g. ouroboros-foundation-coverage.json)'
         required: true
         type: string
       tests-badge-filename:
-        description: 'Filename for the tests badge JSON in the gist (e.g. ouroboros-foundation-tests.json)'
+        description: 'Filename for the tests badge JSON (e.g. ouroboros-foundation-tests.json)'
         required: false
         type: string
         default: ''
-      gist-id:
-        description: 'GitHub Gist ID for storing badge JSON'
-        required: true
-        type: string
       repo-name:
         description: 'Repository display name for the badge label'
         required: false
         type: string
         default: 'coverage'
-    secrets:
-      gist-token:
-        description: 'PAT with gist scope for updating the badge gist'
-        required: true
+
+permissions:
+  contents: write
 
 jobs:
   update-badge:
@@ -78,41 +78,77 @@ jobs:
             echo "color=red" >> $GITHUB_OUTPUT
           fi
 
-      - name: Update coverage badge
-        uses: schneegans/dynamic-badges-action@e9a478b16159b4d31420099ba146cdc50f134483  # v1.7.0
-        with:
-          auth: ${{ secrets.gist-token }}
-          gistID: ${{ inputs.gist-id }}
-          filename: ${{ inputs.badge-filename }}
-          label: ${{ inputs.repo-name }}
-          message: "${{ inputs.coverage-percentage }}%"
-          color: ${{ steps.badge-color.outputs.color }}
-          namedLogo: dotnet
-          logoColor: white
+      - name: Generate badge JSON files
+        run: |
+          mkdir -p badges
 
-      - name: Update tests badge
-        if: inputs.tests-badge-filename != '' && inputs.tests-passed != ''
-        uses: schneegans/dynamic-badges-action@e9a478b16159b4d31420099ba146cdc50f134483  # v1.7.0
+          # Coverage badge (shields.io endpoint format)
+          cat > "badges/${{ inputs.badge-filename }}" <<'BADGE_EOF'
+          {
+            "schemaVersion": 1,
+            "label": "${{ inputs.repo-name }}",
+            "message": "${{ inputs.coverage-percentage }}%",
+            "color": "${{ steps.badge-color.outputs.color }}",
+            "namedLogo": "dotnet",
+            "logoColor": "white"
+          }
+          BADGE_EOF
+
+          # Tests badge (optional)
+          TESTS_BADGE="${{ inputs.tests-badge-filename }}"
+          TESTS_PASSED="${{ inputs.tests-passed }}"
+          TESTS_FAILED="${{ inputs.tests-failed }}"
+
+          if [ -n "${TESTS_BADGE}" ] && [ -n "${TESTS_PASSED}" ]; then
+            if [ "${TESTS_FAILED}" != "0" ]; then
+              TESTS_COLOR="red"
+              TESTS_MSG="${TESTS_PASSED} passed | ${TESTS_FAILED} failed"
+            else
+              TESTS_COLOR="brightgreen"
+              TESTS_MSG="${TESTS_PASSED} passed"
+            fi
+
+            cat > "badges/${TESTS_BADGE}" <<TESTS_EOF
+          {
+            "schemaVersion": 1,
+            "label": "tests",
+            "message": "${TESTS_MSG}",
+            "color": "${TESTS_COLOR}",
+            "namedLogo": "checkmarx",
+            "logoColor": "white"
+          }
+          TESTS_EOF
+          fi
+
+      - name: Publish badges to branch
+        uses: peaceiris/actions-gh-pages@4f9cc6602d3f66b9c108549d475ec49e8ef4d45e  # v4.0.0
         with:
-          auth: ${{ secrets.gist-token }}
-          gistID: ${{ inputs.gist-id }}
-          filename: ${{ inputs.tests-badge-filename }}
-          label: tests
-          message: "${{ inputs.tests-passed }} passed${{ inputs.tests-failed != '0' && format(' | {0} failed', inputs.tests-failed) || '' }}"
-          color: "${{ inputs.tests-failed != '0' && 'red' || 'brightgreen' }}"
-          namedLogo: checkmarx
-          logoColor: white
+          github_token: ${{ github.token }}
+          publish_branch: badges
+          publish_dir: ./badges
+          keep_files: true
+          user_name: 'github-actions[bot]'
+          user_email: 'github-actions[bot]@users.noreply.github.com'
+          commit_message: 'chore: update coverage badge (${{ inputs.coverage-percentage }}%)'
 
       - name: Write badge summary
         run: |
+          BADGE_URL="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/${{ github.repository }}/badges/${{ inputs.badge-filename }}"
+
           echo "## Coverage Badge Updated" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Metric | Value |" >> $GITHUB_STEP_SUMMARY
           echo "| ------ | ----- |" >> $GITHUB_STEP_SUMMARY
           echo "| Coverage | ${{ inputs.coverage-percentage }}% |" >> $GITHUB_STEP_SUMMARY
-          if [ -n "${{ inputs.tests-passed }}" ]; then
-            echo "| Tests Passed | ${{ inputs.tests-passed }} |" >> $GITHUB_STEP_SUMMARY
+          TESTS_PASSED="${{ inputs.tests-passed }}"
+          if [ -n "${TESTS_PASSED}" ]; then
+            echo "| Tests Passed | ${TESTS_PASSED} |" >> $GITHUB_STEP_SUMMARY
             echo "| Tests Failed | ${{ inputs.tests-failed }} |" >> $GITHUB_STEP_SUMMARY
           fi
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Badge endpoint: \`https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/${{ github.repository_owner }}/${{ inputs.gist-id }}/raw/${{ inputs.badge-filename }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "**Badge URL:** \`${BADGE_URL}\`" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Markdown:**" >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          echo "![coverage](${BADGE_URL})" >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
