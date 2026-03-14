@@ -149,7 +149,7 @@ jobs:
           STRYKER_ARGS="--project ${{ inputs.project }}"
           STRYKER_ARGS="$STRYKER_ARGS --test-project ${{ inputs.test-project }}"
           STRYKER_ARGS="$STRYKER_ARGS --mutation-level ${ML}"
-          STRYKER_ARGS="$STRYKER_ARGS --max-concurrent-test-runners 4"
+          STRYKER_ARGS="$STRYKER_ARGS --concurrency 4"
 
           if [ -n "${{ inputs.config-file }}" ]; then
             STRYKER_ARGS="$STRYKER_ARGS --config-file ${{ inputs.config-file }}"
