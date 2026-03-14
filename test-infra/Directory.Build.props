@@ -9,6 +9,11 @@
   -->
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)..\..\'))" />
 
+  <!-- xUnit has no SynchronizationContext — ConfigureAwait is unnecessary in tests -->
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CA2007</NoWarn>
+  </PropertyGroup>
+
   <!--
     When .build is embedded inside a foundation repo (e.g. the foundation repo itself,
     or engine/libs/foundation/.build), the parent repo IS foundation and won't set
