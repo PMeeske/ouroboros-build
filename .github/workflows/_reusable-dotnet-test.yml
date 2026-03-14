@@ -273,6 +273,12 @@ jobs:
       coverage_percentage: ${{ steps.parse-coverage.outputs.coverage }}
 
     steps:
+      - name: Checkout code
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
+        with:
+          repository: ${{ github.repository }}
+          submodules: recursive
+
       - name: Download coverage artifacts
         uses: actions/download-artifact@87c55149d96e628cc2ef7e6fc2aab372015aec85  # v4.1.8
         with:
@@ -296,7 +302,7 @@ jobs:
               -reports:"$REPORTS" \
               -targetdir:"CoverageReport" \
               -reporttypes:"Html;MarkdownSummaryGithub;Cobertura;Badges" \
-              -assemblyfilters:"+Ouroboros.*"
+              -assemblyfilters:"+Ouroboros.*;-*.Tests;-*.Tests.*;-*.BDD;-*.TestKit;-*.TestKit.*"
           else
             echo "No coverage files found"
             mkdir -p CoverageReport
