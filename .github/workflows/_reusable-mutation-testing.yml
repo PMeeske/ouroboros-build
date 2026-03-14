@@ -132,7 +132,7 @@ jobs:
           timeout_minutes: 5
           max_attempts: 3
           retry_wait_seconds: 10
-          command: dotnet tool restore || true
+          command: dotnet tool restore
 
       - name: Build test project
         run: dotnet build --configuration Release --no-restore "${{ inputs.test-project }}"
