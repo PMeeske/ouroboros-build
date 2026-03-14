@@ -36,7 +36,7 @@ public class DelayedMockTool : ITool
     /// <inheritdoc />
     public async Task<Result<string, string>> InvokeAsync(string input, CancellationToken ct = default)
     {
-        await Task.Delay(delay, ct);
+        await Task.Delay(delay, ct).ConfigureAwait(false);
         return Result<string, string>.Success(result);
     }
 }

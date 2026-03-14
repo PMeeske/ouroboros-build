@@ -4,7 +4,7 @@
 
 namespace Ouroboros.Tests.Mocks;
 
-using Ouroboros.Agent.MetaAI;
+using Ouroboros.Agent;
 
 /// <summary>
 /// Mock implementation of ISafetyGuard for testing purposes.
