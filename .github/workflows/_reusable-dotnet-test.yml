@@ -200,7 +200,7 @@ jobs:
           max_attempts: 2
           retry_wait_seconds: 10
           command: |
-            TEST_ARGS="--configuration ${{ inputs.configuration }} --verbosity normal"
+            TEST_ARGS="--configuration ${{ inputs.configuration }} --no-restore --verbosity normal"
             TEST_ARGS="$TEST_ARGS --collect:\"XPlat Code Coverage\""
             TEST_ARGS="$TEST_ARGS --results-directory ./TestResults"
             TEST_ARGS="$TEST_ARGS --logger \"trx;LogFileName=test-results.trx\""
@@ -330,7 +330,8 @@ jobs:
           if [ -n "$COVERAGE" ] && [ "$COVERAGE" != "0" ]; then
             COVERAGE_INT=$(echo "$COVERAGE" | cut -d. -f1)
             if [ "$COVERAGE_INT" -lt "$THRESHOLD" ]; then
-              echo "::warning::Coverage ${COVERAGE}% is below threshold ${THRESHOLD}%"
+              echo "::error::Coverage ${COVERAGE}% is below threshold ${THRESHOLD}%"
+              exit 1
             fi
           fi
 
