@@ -43,6 +43,21 @@ on:
         required: false
         type: number
         default: 100
+      threshold-break:
+        description: 'Mutation score below this value fails CI (0-100)'
+        required: false
+        type: number
+        default: 50
+      threshold-high:
+        description: 'Mutation score at or above this value is green (0-100)'
+        required: false
+        type: number
+        default: 80
+      threshold-low:
+        description: 'Mutation score below this value is yellow/red (0-100)'
+        required: false
+        type: number
+        default: 60
   workflow_call:
     inputs:
       project:
@@ -78,6 +93,21 @@ on:
         required: false
         type: number
         default: 100
+      threshold-break:
+        description: 'Mutation score below this value fails CI (0-100)'
+        required: false
+        type: number
+        default: 50
+      threshold-high:
+        description: 'Mutation score at or above this value is green (0-100)'
+        required: false
+        type: number
+        default: 80
+      threshold-low:
+        description: 'Mutation score below this value is yellow/red (0-100)'
+        required: false
+        type: number
+        default: 60
     outputs:
       mutation-score:
         description: 'Mutation score percentage'
@@ -150,6 +180,9 @@ jobs:
           STRYKER_ARGS="$STRYKER_ARGS --test-project ${{ inputs.test-project }}"
           STRYKER_ARGS="$STRYKER_ARGS --mutation-level ${ML}"
           STRYKER_ARGS="$STRYKER_ARGS --concurrency 4"
+          STRYKER_ARGS="$STRYKER_ARGS --threshold-break ${{ inputs.threshold-break }}"
+          STRYKER_ARGS="$STRYKER_ARGS --threshold-high ${{ inputs.threshold-high }}"
+          STRYKER_ARGS="$STRYKER_ARGS --threshold-low ${{ inputs.threshold-low }}"
 
           if [ -n "${{ inputs.config-file }}" ]; then
             STRYKER_ARGS="$STRYKER_ARGS --config-file ${{ inputs.config-file }}"
@@ -217,7 +250,13 @@ jobs:
           if-no-files-found: warn
 
       - name: Check mutation threshold
-        if: steps.mutation-test.outcome == 'failure'
+        if: always()
         run: |
-          echo "::error::Mutation testing failed or threshold not met for ${{ inputs.category }}"
-          exit 1
+          OUTCOME="${{ steps.mutation-test.outcome }}"
+          SCORE="${{ steps.mutation-score.outputs.mutation_score }}"
+          BREAK="${{ inputs.threshold-break }}"
+          if [ "$OUTCOME" = "failure" ]; then
+            echo "::error::Mutation testing failed for ${{ inputs.category }}. Score: ${SCORE:-unknown}%. Break threshold: ${BREAK}%."
+            exit 1
+          fi
+          echo "Mutation testing passed for ${{ inputs.category }}. Score: ${SCORE:-unknown}%. Break threshold: ${BREAK}%."
