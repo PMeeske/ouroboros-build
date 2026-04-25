@@ -25,6 +25,13 @@
 
     <!-- Path to ouroboros-build root (parent of this build/ directory) -->
     <OuroborosBuild>$(MSBuildThisFileDirectory)..</OuroborosBuild>
+
+    <!-- CI runs on ubuntu-latest but several csprojs target net10.0-windows
+         (CLI, Application, Service, Overlay, Iaret.Mcp, Examples + their tests/BDD).
+         Without this flag the SDK fails restore on non-Windows hosts with
+         NETSDK1100. Setting it globally is safe — it only enables cross-platform
+         restore/build of Windows-targeting projects; runtime still requires Windows. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
 
   <!-- Global Analyzers -->
