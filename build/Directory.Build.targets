@@ -1,0 +1,13 @@
+<Project>
+  <!--
+    v56.0 NULL-04: CS86xx (CS8600/CS8601/CS8602/CS8603/CS8604/CS8618/CS8625/CS8629)
+    must be enforced as errors on source projects but NOT on test projects (per
+    REQUIREMENTS.md NULL-04 and the milestone "test projects keep their existing
+    <NoWarn>" constraint). Test csprojs set <IsTestProject>true</IsTestProject>
+    AFTER Directory.Build.props evaluates, so the strip must happen here in
+    Directory.Build.targets which runs after the csproj.
+  -->
+  <PropertyGroup Condition="'$(IsTestProject)' == 'true'">
+    <WarningsAsErrors>$([MSBuild]::ValueOrDefault('$(WarningsAsErrors)', '').Replace(';CS8629', '').Replace(';CS8625', '').Replace(';CS8618', '').Replace(';CS8604', '').Replace(';CS8603', '').Replace(';CS8602', '').Replace(';CS8601', '').Replace(';CS8600', ''))</WarningsAsErrors>
+  </PropertyGroup>
+</Project>
