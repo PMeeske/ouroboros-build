@@ -9,8 +9,8 @@
 
     <!-- Code Quality Settings -->
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-    <WarningsAsErrors>CA2000;CA2007;CA1031</WarningsAsErrors>
-    <WarningsNotAsErrors>CS1591;CS1570;CS1572;CS1573;CS1574</WarningsNotAsErrors>
+    <WarningsAsErrors>CA2000;CA2007;CA1031;CA2016;CS1572;CS1734</WarningsAsErrors>
+    <WarningsNotAsErrors>CS1591;CS1570;CS1573;CS1574</WarningsNotAsErrors>
     <NoWarn>CS1591;SA1101;SA1309;SA1600;SA1601;SA1602;SA1633;SA0001</NoWarn>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
