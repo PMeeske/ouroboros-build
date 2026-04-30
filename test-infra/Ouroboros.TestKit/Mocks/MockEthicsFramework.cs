@@ -67,7 +67,7 @@ public sealed class MockEthicsFramework : IEthicsFramework
             clearance = EthicalClearance.Permitted("Default approval for testing");
         }
 
-        return Task.FromResult(Result<EthicalClearance, string>.Success(clearance));
+        return Task.FromResult<Result<EthicalClearance, string>>(Result<EthicalClearance, string>.Success(clearance));
     }
 
     /// <summary>
@@ -82,7 +82,7 @@ public sealed class MockEthicsFramework : IEthicsFramework
         // Default: approve all plans
         var clearance = EthicalClearance.Permitted("Default plan approval for testing");
 
-        return Task.FromResult(Result<EthicalClearance, string>.Success(clearance));
+        return Task.FromResult<Result<EthicalClearance, string>>(Result<EthicalClearance, string>.Success(clearance));
     }
 
     /// <summary>
@@ -96,7 +96,7 @@ public sealed class MockEthicsFramework : IEthicsFramework
         // Default: approve all goals
         var clearance = EthicalClearance.Permitted("Default goal approval for testing");
 
-        return Task.FromResult(Result<EthicalClearance, string>.Success(clearance));
+        return Task.FromResult<Result<EthicalClearance, string>>(Result<EthicalClearance, string>.Success(clearance));
     }
 
     /// <summary>
@@ -109,7 +109,7 @@ public sealed class MockEthicsFramework : IEthicsFramework
         // Default: approve all skills
         var clearance = EthicalClearance.Permitted("Default skill approval for testing");
 
-        return Task.FromResult(Result<EthicalClearance, string>.Success(clearance));
+        return Task.FromResult<Result<EthicalClearance, string>>(Result<EthicalClearance, string>.Success(clearance));
     }
 
     /// <summary>
@@ -123,7 +123,7 @@ public sealed class MockEthicsFramework : IEthicsFramework
         // Default: approve all research
         var clearance = EthicalClearance.Permitted("Default research approval for testing");
 
-        return Task.FromResult(Result<EthicalClearance, string>.Success(clearance));
+        return Task.FromResult<Result<EthicalClearance, string>>(Result<EthicalClearance, string>.Success(clearance));
     }
 
     /// <summary>
@@ -136,7 +136,7 @@ public sealed class MockEthicsFramework : IEthicsFramework
         // Default: require approval for modifications (safer default)
         var clearance = EthicalClearance.RequiresApproval("Self-modification requires human approval in testing");
 
-        return Task.FromResult(Result<EthicalClearance, string>.Success(clearance));
+        return Task.FromResult<Result<EthicalClearance, string>>(Result<EthicalClearance, string>.Success(clearance));
     }
 
     /// <summary>
