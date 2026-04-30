@@ -1,4 +1,4 @@
-﻿using Ouroboros.Abstractions.Monads;
+using Ouroboros.Abstractions.Monads;
 using Ouroboros.Tools;
 
 namespace Ouroboros.Tests.Mocks;
