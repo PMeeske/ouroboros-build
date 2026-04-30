@@ -1,4 +1,6 @@
-// Copyright (c) Ouroboros. All rights reserved.
+// <copyright file="GlobalUsings.cs" company="Ouroboros">
+//   Copyright (c) Ouroboros. All rights reserved.
+// </copyright>
 
 // Common System imports used across all projects
 global using System;

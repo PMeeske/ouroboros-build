@@ -50,7 +50,7 @@
 
   <!-- Global Analyzers -->
   <ItemGroup>
-    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.19.0.132793">
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.25.0.139117">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
@@ -72,9 +72,6 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Build.Tasks.Core" Version="18.4.0" />
     <PackageReference Include="Microsoft.Build.Utilities.Core" Version="18.4.0" />
-    <!-- Pin transitive System.Security.Cryptography.Xml to patched version.
-         9.0.11 (pulled by Microsoft.Build.Tasks.Core 18.3.3) is vulnerable (CVE-2025-???).
-         10.0.7+ is patched. Remove this pin when Microsoft.Build.Tasks.Core is updated. -->
     <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.7" />
   </ItemGroup>
 
