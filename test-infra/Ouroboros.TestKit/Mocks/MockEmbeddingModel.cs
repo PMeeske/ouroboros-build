@@ -25,8 +25,10 @@ public sealed class MockEmbeddingModel : IEmbeddingModel
     /// <inheritdoc/>
     public Task<float[]> CreateEmbeddingsAsync(string input, CancellationToken ct = default)
     {
-        // Create deterministic embedding based on input hash
-        var hash = input.GetHashCode();
+        // Create deterministic embedding based on a stable input hash.
+        // string.GetHashCode() is randomized per process and would make
+        // embeddings differ between test runs.
+        var hash = GetStableHash(input);
         var embedding = new float[_embeddingSize];
         var random = new Random(hash);
 
@@ -46,5 +48,29 @@ public sealed class MockEmbeddingModel : IEmbeddingModel
         }
 
         return Task.FromResult(embedding);
+    }
+
+    /// <summary>
+    /// Computes a deterministic FNV-1a hash that is stable across processes and runs,
+    /// unlike <see cref="string.GetHashCode()"/> which is randomized per process.
+    /// </summary>
+    /// <param name="input">The string to hash.</param>
+    /// <returns>A stable 32-bit hash of the input.</returns>
+    private static int GetStableHash(string input)
+    {
+        unchecked
+        {
+            const uint FnvOffsetBasis = 2166136261;
+            const uint FnvPrime = 16777619;
+
+            uint hash = FnvOffsetBasis;
+            foreach (char c in input)
+            {
+                hash ^= c;
+                hash *= FnvPrime;
+            }
+
+            return (int)hash;
+        }
     }
 }
