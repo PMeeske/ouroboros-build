@@ -19,9 +19,13 @@ jobs:
   respond:
     name: Claude Assistant
     runs-on: ubuntu-latest
+    # Only repo owners/members/collaborators may trigger Claude: an unrestricted
+    # trigger lets any external commenter drive prompt-injection against a job
+    # holding ANTHROPIC_API_KEY.
     if: >-
       contains(github.event.comment.body, '@claude') &&
-      !github.event.comment.performed_via_github_app
+      !github.event.comment.performed_via_github_app &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
     timeout-minutes: 15
     steps:
       - name: Checkout
@@ -34,4 +38,6 @@ jobs:
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           trigger_phrase: "@claude"
-          claude_args: '--model claude-sonnet-4-20250514 --allowedTools "Bash,Read,Glob,Grep"'
+          # Bash is deliberately NOT allowed: comment-driven prompts + shell access
+          # + ANTHROPIC_API_KEY in env is a key-exfiltration path.
+          claude_args: '--model claude-sonnet-4-20250514 --allowedTools "Read,Glob,Grep"'
