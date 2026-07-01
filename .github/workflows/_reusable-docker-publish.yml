@@ -76,6 +76,11 @@ on:
         description: 'Full image tag that was pushed'
         value: ${{ jobs.build-and-push.outputs.image-tag }}
 
+# Least privilege: registry auth uses dedicated secrets, and the buildx GHA
+# cache uses the runtime token — the GITHUB_TOKEN only needs to read the repo.
+permissions:
+  contents: read
+
 jobs:
   build-and-push:
     name: Build and Push Docker Image
@@ -112,15 +117,26 @@ jobs:
 
       - name: Generate image metadata
         id: meta
+        env:
+          REGISTRY: ${{ inputs.registry }}
+          IMAGE_NAME: ${{ inputs.image-name }}
+          TAG_SUFFIX: ${{ inputs.tag-suffix }}
+          # 'latest' must only be published from the default branch — publishing
+          # it from feature branches silently repoints production pulls.
+          IS_DEFAULT_BRANCH: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         run: |
-          FULL_IMAGE="${{ inputs.registry }}/${{ inputs.image-name }}"
-          SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
-          echo "full-tag=${FULL_IMAGE}:${SHORT_SHA}" >> $GITHUB_OUTPUT
-          echo "tags<<EOF" >> $GITHUB_OUTPUT
-          echo "${FULL_IMAGE}:latest" >> $GITHUB_OUTPUT
-          echo "${FULL_IMAGE}:${{ github.sha }}" >> $GITHUB_OUTPUT
-          echo "${FULL_IMAGE}:${SHORT_SHA}" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
+          FULL_IMAGE="${REGISTRY}/${IMAGE_NAME}"
+          SHORT_SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
+          echo "full-tag=${FULL_IMAGE}:${SHORT_SHA}${TAG_SUFFIX}" >> $GITHUB_OUTPUT
+          {
+            echo "tags<<EOF"
+            echo "${FULL_IMAGE}:${GITHUB_SHA}${TAG_SUFFIX}"
+            echo "${FULL_IMAGE}:${SHORT_SHA}${TAG_SUFFIX}"
+            if [ "$IS_DEFAULT_BRANCH" = "true" ]; then
+              echo "${FULL_IMAGE}:latest${TAG_SUFFIX}"
+            fi
+            echo "EOF"
+          } >> $GITHUB_OUTPUT
 
       - name: Build and push image
         uses: docker/build-push-action@2cdde995de11925a030ce8070c3d77a52ffcf1c0  # v5.3.0
@@ -135,9 +151,15 @@ jobs:
         timeout-minutes: 25
 
       - name: Push summary
+        env:
+          REGISTRY: ${{ inputs.registry }}
+          IMAGE_NAME: ${{ inputs.image-name }}
+          DOCKERFILE: ${{ inputs.dockerfile }}
+          TAGS: ${{ steps.meta.outputs.tags }}
         run: |
           echo "## Docker Image Published" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "- **Image**: ${{ inputs.registry }}/${{ inputs.image-name }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Tags**: latest, ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Dockerfile**: ${{ inputs.dockerfile }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Image**: ${REGISTRY}/${IMAGE_NAME}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Tags**:" >> $GITHUB_STEP_SUMMARY
+          echo "$TAGS" | sed 's/^/  - /' >> $GITHUB_STEP_SUMMARY
+          echo "- **Dockerfile**: ${DOCKERFILE}" >> $GITHUB_STEP_SUMMARY
