@@ -150,7 +150,7 @@
     <PackageVersion Include="System.Numerics.Tensors" Version="10.0.10" />
     <PackageVersion Include="System.Reactive" Version="6.1.0" />
     <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.1" />
-    <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.7" />
+    <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.10" />
     <PackageVersion Include="System.ServiceProcess.ServiceController" Version="10.0.0" />
     <PackageVersion Include="System.Text.Json" Version="9.0.7" />
     <PackageVersion Include="Terminal.Gui" Version="[2.2.2]" />
