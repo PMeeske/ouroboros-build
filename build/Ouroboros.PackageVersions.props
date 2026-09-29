@@ -59,6 +59,10 @@
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.7" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.7" />
     <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.7" />
+    <!-- Security floor (GHSA-73j8-2gch-69rq / CVE-2026-26127, high): Microsoft.ML.Tokenizers(.Data.O200kBase) 2.0.0
+         pull Microsoft.Bcl.Memory 9.0.4 (vulnerable 9.0.0-9.0.13). Providers references it directly at the patched
+         10.0.x line so every consumer resolves the fixed build. -->
+    <PackageVersion Include="Microsoft.Bcl.Memory" Version="10.0.12" />
     <PackageVersion Include="Microsoft.Build.Tasks.Core" Version="18.4.0" />
     <PackageVersion Include="Microsoft.Build.Utilities.Core" Version="18.4.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="3.3.4" />
