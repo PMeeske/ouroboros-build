@@ -131,6 +131,21 @@ jobs:
             echo "NEW_SHA=$LATEST_SHA" >> $GITHUB_ENV
           fi
 
+      # Direct-push path: when create-pr is false, commit the staged submodule
+      # pointer and push it to the current branch. (Previously this input was a
+      # silent no-op — staged changes were never committed or pushed.)
+      - name: Commit and push submodule update
+        if: steps.check-update.outputs.updated == 'true' && !inputs.create-pr
+        env:
+          SUBMODULE_PATH: ${{ inputs.submodule-path }}
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: update submodule ${SUBMODULE_PATH} (${OLD_SHA} → ${NEW_SHA})"
+          echo "Pushing to ${GITHUB_REF_NAME}..."
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
       - name: Prepare branch name
         id: branch-name
         if: steps.check-update.outputs.updated == 'true' && inputs.create-pr

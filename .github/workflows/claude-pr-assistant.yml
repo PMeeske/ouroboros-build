@@ -38,4 +38,6 @@ jobs:
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           trigger_phrase: "@claude"
-          claude_args: '--model claude-sonnet-4-20250514 --allowedTools "Bash,Read,Glob,Grep"'
+          # Bash is deliberately NOT allowed: comment-driven prompts + shell access
+          # + ANTHROPIC_API_KEY in env is a key-exfiltration path.
+          claude_args: '--model claude-sonnet-4-20250514 --allowedTools "Read,Glob,Grep"'

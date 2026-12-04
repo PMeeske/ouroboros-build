@@ -116,6 +116,11 @@ on:
         description: 'Whether a mutation report was generated'
         value: ${{ jobs.mutation-test.outputs.report_found }}
 
+# Least privilege: the job only reads the repo and uploads workflow artifacts
+# (artifact upload uses the runtime token, not the GITHUB_TOKEN permissions).
+permissions:
+  contents: read
+
 jobs:
   mutation-test:
     name: Mutation Tests (${{ inputs.category }})
@@ -139,7 +144,7 @@ jobs:
           dotnet-version: ${{ inputs.dotnet-version }}
 
       - name: Cache NuGet packages
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: ~/.nuget/packages
           key: ${{ runner.os }}-nuget-mutation-${{ inputs.category }}-${{ hashFiles('**/*.csproj') }}
@@ -149,12 +154,14 @@ jobs:
 
       - name: Restore dependencies
         uses: nick-fields/retry@7152eba30c6575329ac0576536151aca5a72780e  # v3.0.0
+        env:
+          TEST_PROJECT: ${{ inputs.test-project }}
         with:
           timeout_minutes: 10
           max_attempts: 3
           retry_wait_seconds: 30
           command: |
-            dotnet restore "${{ inputs.test-project }}"
+            dotnet restore "$TEST_PROJECT"
 
       - name: Restore dotnet tools
         uses: nick-fields/retry@7152eba30c6575329ac0576536151aca5a72780e  # v3.0.0
@@ -165,30 +172,40 @@ jobs:
           command: dotnet tool restore
 
       - name: Build test project
-        run: dotnet build --configuration Release --no-restore "${{ inputs.test-project }}"
+        env:
+          TEST_PROJECT: ${{ inputs.test-project }}
+        run: dotnet build --configuration Release --no-restore "$TEST_PROJECT"
         timeout-minutes: 15
 
       - name: Run mutation tests
         id: mutation-test
         timeout-minutes: ${{ inputs.timeout-minutes }}
+        env:
+          PROJECT: ${{ inputs.project }}
+          TEST_PROJECT: ${{ inputs.test-project }}
+          MUTATION_LEVEL: ${{ inputs.mutation-level }}
+          CONFIG_FILE: ${{ inputs.config-file }}
+          CATEGORY: ${{ inputs.category }}
+          THRESHOLD_BREAK: ${{ inputs.threshold-break }}
+          THRESHOLD_HIGH: ${{ inputs.threshold-high }}
+          THRESHOLD_LOW: ${{ inputs.threshold-low }}
         run: |
-          ML="${{ inputs.mutation-level }}"
-          echo "Running mutation tests for ${{ inputs.category }} with level: ${ML}"
-          echo "Target project: ${{ inputs.project }}"
+          echo "Running mutation tests for ${CATEGORY} with level: ${MUTATION_LEVEL}"
+          echo "Target project: ${PROJECT}"
 
-          STRYKER_ARGS="--project ${{ inputs.project }}"
-          STRYKER_ARGS="$STRYKER_ARGS --test-project ${{ inputs.test-project }}"
-          STRYKER_ARGS="$STRYKER_ARGS --mutation-level ${ML}"
-          STRYKER_ARGS="$STRYKER_ARGS --concurrency 4"
-          STRYKER_ARGS="$STRYKER_ARGS --threshold-break ${{ inputs.threshold-break }}"
-          STRYKER_ARGS="$STRYKER_ARGS --threshold-high ${{ inputs.threshold-high }}"
-          STRYKER_ARGS="$STRYKER_ARGS --threshold-low ${{ inputs.threshold-low }}"
+          STRYKER_ARGS=(--project "$PROJECT")
+          STRYKER_ARGS+=(--test-project "$TEST_PROJECT")
+          STRYKER_ARGS+=(--mutation-level "$MUTATION_LEVEL")
+          STRYKER_ARGS+=(--concurrency 4)
+          STRYKER_ARGS+=(--threshold-break "$THRESHOLD_BREAK")
+          STRYKER_ARGS+=(--threshold-high "$THRESHOLD_HIGH")
+          STRYKER_ARGS+=(--threshold-low "$THRESHOLD_LOW")
 
-          if [ -n "${{ inputs.config-file }}" ]; then
-            STRYKER_ARGS="$STRYKER_ARGS --config-file ${{ inputs.config-file }}"
+          if [ -n "$CONFIG_FILE" ]; then
+            STRYKER_ARGS+=(--config-file "$CONFIG_FILE")
           fi
 
-          eval dotnet stryker $STRYKER_ARGS
+          dotnet stryker "${STRYKER_ARGS[@]}"
 
       - name: Extract mutation score
         id: mutation-score
@@ -202,7 +219,20 @@ jobs:
 
           if [ -f "$REPORT" ]; then
             echo "Found mutation report: $REPORT"
-            SCORE=$(jq -r '.thresholds.high // .mutationScore // "N/A"' "$REPORT" 2>/dev/null || echo "N/A")
+            # Compute the actual mutation score from the mutants themselves
+            # (Stryker formula: detected / valid, where detected = Killed + Timeout
+            # and valid = Killed + Timeout + Survived + NoCoverage). The previous
+            # jq expression read .thresholds.high, which is the CONFIGURED
+            # threshold, not the achieved score.
+            SCORE=$(jq -r '
+              [.files[].mutants[].status] as $s
+              | ($s | map(select(. == "Killed" or . == "Timeout")) | length) as $detected
+              | ($s | map(select(. == "Killed" or . == "Timeout" or . == "Survived" or . == "NoCoverage")) | length) as $valid
+              | if $valid == 0 then "N/A"
+                else (($detected / $valid * 10000 | round) / 100 | tostring)
+                end
+            ' "$REPORT" 2>/dev/null || echo "N/A")
+            echo "Computed mutation score: ${SCORE}"
             echo "mutation_score=${SCORE}" >> $GITHUB_OUTPUT
             echo "report_found=true" >> $GITHUB_OUTPUT
           else
@@ -212,17 +242,24 @@ jobs:
 
       - name: Display mutation test summary
         if: always()
+        env:
+          CATEGORY: ${{ inputs.category }}
+          PROJECT: ${{ inputs.project }}
+          MUTATION_LEVEL: ${{ inputs.mutation-level }}
+          FOUND: ${{ steps.mutation-score.outputs.report_found }}
+          SCORE: ${{ steps.mutation-score.outputs.mutation_score }}
         run: |
-          echo "## Mutation Testing Summary (${{ inputs.category }})" >> $GITHUB_STEP_SUMMARY
+          echo "## Mutation Testing Summary (${CATEGORY})" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          FOUND="${{ steps.mutation-score.outputs.report_found }}"
           if [ "$FOUND" = "true" ]; then
             echo "Mutation testing completed successfully" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
+            echo "**Mutation score:** ${SCORE:-unknown}%" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
             echo "**Configuration:**" >> $GITHUB_STEP_SUMMARY
-            echo "- Category: ${{ inputs.category }}" >> $GITHUB_STEP_SUMMARY
-            echo "- Project: ${{ inputs.project }}" >> $GITHUB_STEP_SUMMARY
-            echo "- Mutation Level: ${{ inputs.mutation-level }}" >> $GITHUB_STEP_SUMMARY
+            echo "- Category: ${CATEGORY}" >> $GITHUB_STEP_SUMMARY
+            echo "- Project: ${PROJECT}" >> $GITHUB_STEP_SUMMARY
+            echo "- Mutation Level: ${MUTATION_LEVEL}" >> $GITHUB_STEP_SUMMARY
           else
             echo "Mutation testing did not complete or reports missing." >> $GITHUB_STEP_SUMMARY
           fi
@@ -251,12 +288,14 @@ jobs:
 
       - name: Check mutation threshold
         if: always()
+        env:
+          OUTCOME: ${{ steps.mutation-test.outcome }}
+          SCORE: ${{ steps.mutation-score.outputs.mutation_score }}
+          BREAK: ${{ inputs.threshold-break }}
+          CATEGORY: ${{ inputs.category }}
         run: |
-          OUTCOME="${{ steps.mutation-test.outcome }}"
-          SCORE="${{ steps.mutation-score.outputs.mutation_score }}"
-          BREAK="${{ inputs.threshold-break }}"
           if [ "$OUTCOME" = "failure" ]; then
-            echo "::error::Mutation testing failed for ${{ inputs.category }}. Score: ${SCORE:-unknown}%. Break threshold: ${BREAK}%."
+            echo "::error::Mutation testing failed for ${CATEGORY}. Score: ${SCORE:-unknown}%. Break threshold: ${BREAK}%."
             exit 1
           fi
-          echo "Mutation testing passed for ${{ inputs.category }}. Score: ${SCORE:-unknown}%. Break threshold: ${BREAK}%."
+          echo "Mutation testing passed for ${CATEGORY}. Score: ${SCORE:-unknown}%. Break threshold: ${BREAK}%."

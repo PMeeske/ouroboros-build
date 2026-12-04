@@ -66,6 +66,10 @@ on:
         description: 'Build status (success/failure)'
         value: ${{ jobs.build.outputs.status }}
 
+# Least privilege: the job only checks out and builds code.
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build .NET Projects
@@ -99,7 +103,7 @@ jobs:
             dotnet workload list
 
       - name: Cache NuGet packages
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: ~/.nuget/packages
           key: ${{ runner.os }}-nuget-build-${{ hashFiles('**/*.csproj', '**/packages.lock.json') }}

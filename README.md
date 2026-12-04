@@ -8,8 +8,8 @@ Shared build infrastructure for the Ouroboros project family. This repo is the "
 |-----------|---------|
 | `build/` | Shared `Directory.Build.props`, `.editorconfig`, `coverlet.runsettings`, and base Stryker config |
 | `.github/workflows/` | Reusable CI workflow templates called by all sub-repos |
-| `test-infra/Ouroboros.TestKit/` | Shared mock implementations and test builders |
-| `test-infra/Ouroboros.TestKit.BDD/` | Shared BDD (Reqnroll) step definitions |
+| `test-infra/Ouroboros.TestKit/` | Shared mock implementations (`Mocks/`) and xUnit test infrastructure — collection fixtures, test categories, test data fixture, model factory (`Infrastructure/`) |
+| `test-infra/Ouroboros.TestKit.BDD/` | Placeholder project for shared BDD (Reqnroll) infrastructure — currently contains only the csproj (Reqnroll/xUnit package references), no step definitions yet |
 | `agents/` | Copilot/AI agent definitions |
 
 ## Reusable Workflows
@@ -18,10 +18,10 @@ All reusable workflows support both `workflow_call` (called from other workflows
 
 | Workflow | Description |
 |----------|-------------|
-| `_reusable-dotnet-setup.yml` | .NET SDK installation, NuGet caching, optional MAUI workloads |
-| `_reusable-dotnet-build.yml` | Build .NET projects with retry logic |
+| `_reusable-dotnet-build.yml` | Build .NET projects with retry logic (includes .NET SDK setup, NuGet caching, optional MAUI workloads) |
 | `_reusable-dotnet-test.yml` | Run tests with coverage collection and reporting |
 | `_reusable-mutation-testing.yml` | Stryker.NET mutation testing with configurable thresholds |
+| `_reusable-coverage-badge.yml` | Generate shields.io coverage badge JSON and commit it to a `badges` branch |
 | `_reusable-docker-publish.yml` | Docker build and push to any container registry |
 | `_reusable-update-submodule.yml` | Automatically update git submodule pointers to latest upstream commits |
 | `_reusable-claude-review.yml` | Claude-powered PR code review with configurable depth and custom instructions |

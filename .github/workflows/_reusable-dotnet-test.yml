@@ -149,7 +149,7 @@ jobs:
             dotnet workload list
 
       - name: Cache NuGet packages
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: ~/.nuget/packages
           key: ${{ runner.os }}-nuget-test-${{ hashFiles('**/*.csproj', '**/packages.lock.json') }}
@@ -159,84 +159,106 @@ jobs:
 
       - name: Restore dependencies
         uses: nick-fields/retry@7152eba30c6575329ac0576536151aca5a72780e  # v3.0.0
+        env:
+          BUILD_PROJECTS: ${{ inputs.build-projects }}
+          TEST_PROJECTS: ${{ inputs.test-projects }}
         with:
           timeout_minutes: 10
           max_attempts: 3
           retry_wait_seconds: 30
           command: |
-            if [ -n "${{ inputs.build-projects }}" ]; then
+            if [ -n "$BUILD_PROJECTS" ]; then
               echo "Restoring build projects..."
-              for project in ${{ inputs.build-projects }}; do
+              for project in $BUILD_PROJECTS; do
                 echo "Restoring: $project"
                 dotnet restore "$project"
               done
             fi
-            if [ -n "${{ inputs.test-projects }}" ]; then
+            if [ -n "$TEST_PROJECTS" ]; then
               echo "Restoring test projects..."
-              for project in ${{ inputs.test-projects }}; do
+              for project in $TEST_PROJECTS; do
                 echo "Restoring: $project"
                 dotnet restore "$project"
               done
             fi
-            if [ -z "${{ inputs.build-projects }}" ] && [ -z "${{ inputs.test-projects }}" ]; then
+            if [ -z "$BUILD_PROJECTS" ] && [ -z "$TEST_PROJECTS" ]; then
               echo "Restoring all projects..."
               dotnet restore
             fi
 
       - name: Build source projects
         if: inputs.build-projects != ''
+        env:
+          BUILD_PROJECTS: ${{ inputs.build-projects }}
+          CONFIGURATION: ${{ inputs.configuration }}
         run: |
-          for project in ${{ inputs.build-projects }}; do
+          for project in $BUILD_PROJECTS; do
             echo "Building: $project"
-            dotnet build --configuration ${{ inputs.configuration }} --no-restore "$project"
+            dotnet build --configuration "$CONFIGURATION" --no-restore "$project"
           done
         timeout-minutes: 15
 
+      # NOTE: this step intentionally does NOT use nick-fields/retry. Retrying the
+      # whole test run hid flaky tests and left TRX files from earlier attempts in
+      # ./TestResults, corrupting the parsed pass/fail totals. A failing test run
+      # now fails the job directly; genuinely flaky tests must be fixed, not retried.
       - name: Run tests
         id: run-tests
-        uses: nick-fields/retry@7152eba30c6575329ac0576536151aca5a72780e  # v3.0.0
-        with:
-          timeout_minutes: 15
-          max_attempts: 2
-          retry_wait_seconds: 10
-          command: |
-            TEST_ARGS="--configuration ${{ inputs.configuration }} --no-restore --verbosity normal"
-            TEST_ARGS="$TEST_ARGS --collect:\"XPlat Code Coverage\""
-            TEST_ARGS="$TEST_ARGS --results-directory ./TestResults"
-            TEST_ARGS="$TEST_ARGS --logger \"trx;LogFileName=test-results.trx\""
+        timeout-minutes: 15
+        env:
+          CONFIGURATION: ${{ inputs.configuration }}
+          TEST_FILTER: ${{ inputs.test-filter }}
+          RUNSETTINGS_PATH: ${{ inputs.runsettings-path }}
+          TEST_PROJECTS: ${{ inputs.test-projects }}
+        run: |
+          TEST_ARGS=(--configuration "$CONFIGURATION" --no-restore --verbosity normal)
+          TEST_ARGS+=(--collect:"XPlat Code Coverage")
+          TEST_ARGS+=(--results-directory ./TestResults)
 
-            if [ -n "${{ inputs.test-filter }}" ]; then
-              TEST_ARGS="$TEST_ARGS --filter \"${{ inputs.test-filter }}\""
+          if [ -n "$TEST_FILTER" ]; then
+            TEST_ARGS+=(--filter "$TEST_FILTER")
+          fi
+
+          if [ -n "$RUNSETTINGS_PATH" ]; then
+            TEST_ARGS+=(--settings "$RUNSETTINGS_PATH")
+          fi
+
+          # Run tests for each project; give each project a unique TRX name so
+          # results are not overwritten and can be aggregated afterwards.
+          for project in $TEST_PROJECTS; do
+            if [ -f "$project" ]; then
+              SAFE_NAME=$(echo "$project" | sed 's|[^A-Za-z0-9._-]|_|g')
+              echo "Testing: $project"
+              dotnet test "${TEST_ARGS[@]}" --logger "trx;LogFileName=${SAFE_NAME}.trx" "$project"
             fi
-
-            if [ -n "${{ inputs.runsettings-path }}" ]; then
-              TEST_ARGS="$TEST_ARGS --settings ${{ inputs.runsettings-path }}"
-            fi
-
-            # Run tests for each project matching the pattern
-            for project in ${{ inputs.test-projects }}; do
-              if [ -f "$project" ]; then
-                echo "Testing: $project"
-                eval dotnet test $TEST_ARGS "$project"
-              fi
-            done
+          done
 
       - name: Parse test results
         id: test-results
         if: always()
         run: |
-          TRX_FILE=$(find TestResults -name "*.trx" -type f 2>/dev/null | head -1)
-          if [ -f "$TRX_FILE" ]; then
-            PASSED=$(grep -oP 'Counters[^>]*passed="\K[0-9]+' "$TRX_FILE" | head -1 || echo "0")
-            FAILED=$(grep -oP 'Counters[^>]*failed="\K[0-9]+' "$TRX_FILE" | head -1 || echo "0")
-            echo "passed=${PASSED:-0}" >> $GITHUB_OUTPUT
-            echo "failed=${FAILED:-0}" >> $GITHUB_OUTPUT
-            echo "Passed=$PASSED, Failed=$FAILED"
-          else
-            echo "passed=0" >> $GITHUB_OUTPUT
-            echo "failed=0" >> $GITHUB_OUTPUT
-            echo "No TRX file found"
+          PASSED_TOTAL=0
+          FAILED_TOTAL=0
+          SKIPPED_TOTAL=0
+          TRX_COUNT=0
+          while IFS= read -r trx; do
+            TRX_COUNT=$((TRX_COUNT + 1))
+            P=$(grep -oP 'Counters[^>]*\bpassed="\K[0-9]+' "$trx" | head -1 || true)
+            F=$(grep -oP 'Counters[^>]*\bfailed="\K[0-9]+' "$trx" | head -1 || true)
+            S=$(grep -oP 'Counters[^>]*\bnotExecuted="\K[0-9]+' "$trx" | head -1 || true)
+            echo "$trx: passed=${P:-0} failed=${F:-0} skipped=${S:-0}"
+            PASSED_TOTAL=$((PASSED_TOTAL + ${P:-0}))
+            FAILED_TOTAL=$((FAILED_TOTAL + ${F:-0}))
+            SKIPPED_TOTAL=$((SKIPPED_TOTAL + ${S:-0}))
+          done < <(find TestResults -name "*.trx" -type f 2>/dev/null)
+
+          if [ "$TRX_COUNT" -eq 0 ]; then
+            echo "No TRX files found"
           fi
+          echo "passed=$PASSED_TOTAL" >> $GITHUB_OUTPUT
+          echo "failed=$FAILED_TOTAL" >> $GITHUB_OUTPUT
+          echo "skipped=$SKIPPED_TOTAL" >> $GITHUB_OUTPUT
+          echo "Total across $TRX_COUNT TRX file(s): Passed=$PASSED_TOTAL, Failed=$FAILED_TOTAL, Skipped=$SKIPPED_TOTAL"
 
       - name: Upload test results
         uses: actions/upload-artifact@5d5d22a31266ced268874388b861e4b58bb5c2f3  # v4.3.1
@@ -325,16 +347,22 @@ jobs:
 
       - name: Check coverage threshold
         if: inputs.coverage-threshold > 0
+        env:
+          COVERAGE: ${{ steps.parse-coverage.outputs.coverage }}
+          THRESHOLD: ${{ inputs.coverage-threshold }}
         run: |
-          COVERAGE="${{ steps.parse-coverage.outputs.coverage }}"
-          THRESHOLD="${{ inputs.coverage-threshold }}"
-          if [ -n "$COVERAGE" ] && [ "$COVERAGE" != "0" ]; then
-            COVERAGE_INT=$(echo "$COVERAGE" | cut -d. -f1)
-            if [ "$COVERAGE_INT" -lt "$THRESHOLD" ]; then
-              echo "::error::Coverage ${COVERAGE}% is below threshold ${THRESHOLD}%"
-              exit 1
-            fi
+          # A missing/empty coverage report must FAIL when a threshold is set —
+          # otherwise the threshold check silently passes with no coverage at all.
+          if [ -z "$COVERAGE" ] || [ "$COVERAGE" = "0" ]; then
+            echo "::error::No coverage report was produced (coverage=${COVERAGE:-<empty>}) but coverage-threshold is ${THRESHOLD}%. Failing."
+            exit 1
           fi
+          COVERAGE_INT=$(echo "$COVERAGE" | cut -d. -f1)
+          if [ "$COVERAGE_INT" -lt "$THRESHOLD" ]; then
+            echo "::error::Coverage ${COVERAGE}% is below threshold ${THRESHOLD}%"
+            exit 1
+          fi
+          echo "Coverage ${COVERAGE}% meets threshold ${THRESHOLD}%"
 
       - name: Display coverage summary
         if: always()

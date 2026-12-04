@@ -13,6 +13,8 @@ using Ouroboros.Tools;
 public class MockTool : ITool
 {
     private readonly Func<string, CancellationToken, Task<Result<string, string>>> invokeFunc;
+    private int invokeCount;
+    private string? lastInput;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MockTool"/> class.
@@ -66,18 +68,18 @@ public class MockTool : ITool
     /// <summary>
     /// Gets the number of times InvokeAsync was called.
     /// </summary>
-    public int InvokeCount { get; private set; }
+    public int InvokeCount => Volatile.Read(ref this.invokeCount);
 
     /// <summary>
     /// Gets the last input passed to InvokeAsync.
     /// </summary>
-    public string? LastInput { get; private set; }
+    public string? LastInput => Volatile.Read(ref this.lastInput);
 
     /// <inheritdoc />
     public Task<Result<string, string>> InvokeAsync(string input, CancellationToken ct = default)
     {
-        InvokeCount++;
-        LastInput = input;
+        Interlocked.Increment(ref this.invokeCount);
+        Volatile.Write(ref this.lastInput, input);
         return this.invokeFunc(input, ct);
     }
 }

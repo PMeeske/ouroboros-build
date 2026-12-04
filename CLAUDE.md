@@ -8,8 +8,8 @@ This is the **ouroboros-build** meta-repository: shared build infrastructure for
 |-----------|---------|
 | `build/` | Shared `Directory.Build.props`, `.editorconfig`, `coverlet.runsettings`, base Stryker config |
 | `.github/workflows/` | Reusable CI workflow templates called by all sub-repos |
-| `test-infra/Ouroboros.TestKit/` | Shared mock implementations and test builders |
-| `test-infra/Ouroboros.TestKit.BDD/` | Shared BDD (Reqnroll) step definitions |
+| `test-infra/Ouroboros.TestKit/` | Shared mock implementations (`Mocks/`) and xUnit test infrastructure — collection fixtures, test categories, test data fixture, model factory (`Infrastructure/`) |
+| `test-infra/Ouroboros.TestKit.BDD/` | Placeholder project for shared BDD (Reqnroll) infrastructure — currently contains only the csproj (Reqnroll/xUnit package references), no step definitions yet |
 | `agents/` | AI agent definitions for code assistance |
 | `docs/` | Contributing guides, test coverage documentation |
 

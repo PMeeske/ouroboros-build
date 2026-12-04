@@ -14,6 +14,8 @@ public class MockChatModel : IChatCompletionModel
     private readonly string response;
     private readonly bool shouldCheckCancellation;
     private readonly Func<string, string>? responseFactory;
+    private int callCount;
+    private string? lastPrompt;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MockChatModel"/> class with a fixed response.
@@ -39,12 +41,12 @@ public class MockChatModel : IChatCompletionModel
     /// <summary>
     /// Gets the number of times GenerateTextAsync was called.
     /// </summary>
-    public int CallCount { get; private set; }
+    public int CallCount => Volatile.Read(ref this.callCount);
 
     /// <summary>
     /// Gets the last prompt passed to GenerateTextAsync.
     /// </summary>
-    public string? LastPrompt { get; private set; }
+    public string? LastPrompt => Volatile.Read(ref this.lastPrompt);
 
     /// <summary>
     /// Generates text using the mock configuration.
@@ -54,8 +56,8 @@ public class MockChatModel : IChatCompletionModel
     /// <returns>The configured response.</returns>
     public Task<string> GenerateTextAsync(string prompt, CancellationToken ct = default)
     {
-        CallCount++;
-        LastPrompt = prompt;
+        Interlocked.Increment(ref this.callCount);
+        Volatile.Write(ref this.lastPrompt, prompt);
 
         if (this.shouldCheckCancellation)
         {
