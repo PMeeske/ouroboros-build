@@ -19,6 +19,9 @@ jobs:
   triage:
     name: Triage Issue
     runs-on: ubuntu-latest
+    # Only triage issues opened by repo owners/members/collaborators: issue bodies
+    # from external users are untrusted input to a job holding ANTHROPIC_API_KEY.
+    if: contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association)
     timeout-minutes: 10
     steps:
       - name: Checkout
