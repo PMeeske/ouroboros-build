@@ -1,4 +1,4 @@
-﻿using Ouroboros.Abstractions.Core;
+using Ouroboros.Abstractions.Core;
 
 namespace Ouroboros.Tests.Mocks;
 
@@ -26,7 +26,7 @@ public class DelayedMockChatModel : IChatCompletionModel
     /// </summary>
     public async Task<string> GenerateTextAsync(string prompt, CancellationToken ct = default)
     {
-        await Task.Delay(this.delay, ct);
+        await Task.Delay(this.delay, ct).ConfigureAwait(false);
         return this.response;
     }
 }

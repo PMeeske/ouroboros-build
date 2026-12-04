@@ -21,7 +21,7 @@ on:
         description: 'Comma-separated list of allowed Claude tools (empty = default set)'
         required: false
         type: string
-        default: ''
+        default: 'Bash,Read,Glob,Grep'
       custom-instructions:
         description: 'Additional review instructions appended to the base prompt'
         required: false
@@ -52,16 +52,16 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
         with:
           fetch-depth: 0
 
       - name: Run Claude Code Review
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@b8af2aac9666eb9921246e2d2b46a8e8fcfabc88  # v1
         with:
           anthropic_api_key: ${{ secrets.anthropic-api-key }}
-          model: ${{ inputs.model }}
-          direct_prompt: |
+          claude_args: '--model ${{ inputs.model }} --allowedTools "${{ inputs.allowed-tools }}"'
+          prompt: |
             You are reviewing a pull request for the Ouroboros project (.NET 10 / C# 14).
 
             Review level: ${{ inputs.review-level }}
@@ -107,4 +107,3 @@ jobs:
 
             Provide actionable, specific feedback. Reference line numbers. Suggest fixes when possible.
             If the PR looks good, say so briefly — do not invent problems.
-          allowed_tools: ${{ inputs.allowed-tools || 'Bash,Read,Glob,Grep,WebFetch' }}

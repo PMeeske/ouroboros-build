@@ -19,19 +19,22 @@ jobs:
   triage:
     name: Triage Issue
     runs-on: ubuntu-latest
+    # Only triage issues opened by repo owners/members/collaborators: issue bodies
+    # from external users are untrusted input to a job holding ANTHROPIC_API_KEY.
+    if: contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association)
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
         with:
           fetch-depth: 1
 
       - name: Claude Triage
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@b8af2aac9666eb9921246e2d2b46a8e8fcfabc88  # v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          model: claude-sonnet-4-20250514
-          direct_prompt: |
+          claude_args: '--model claude-sonnet-4-20250514 --allowedTools "Bash,Read,Glob,Grep"'
+          prompt: |
             Triage this newly opened issue. Read CLAUDE.md for project context.
 
             Provide a brief analysis:
@@ -45,4 +48,3 @@ jobs:
             If it looks like a duplicate, mention the potentially related area but do not close it.
 
             Keep the response concise and structured.
-          allowed_tools: "Bash,Read,Glob,Grep"

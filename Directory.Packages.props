@@ -1,0 +1,19 @@
+<Project>
+
+  <!--
+    Central Package Management (CPM) for ouroboros-build (the shared .build repo).
+
+    ouroboros-build is the home of the shared version list (build/Ouroboros.PackageVersions.props)
+    AND a repo in its own right (test-infra/Ouroboros.TestKit*). Projects under it resolve
+    THIS Directory.Packages.props as their closest ancestor. Here $(OuroborosBuild) points at
+    this same directory, so the import is local.
+  -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <OuroborosBuild Condition="'$(OuroborosBuild)' == ''">$(MSBuildThisFileDirectory)</OuroborosBuild>
+  </PropertyGroup>
+
+  <Import Project="$(MSBuildThisFileDirectory)build\Ouroboros.PackageVersions.props"
+          Condition="Exists('$(MSBuildThisFileDirectory)build\Ouroboros.PackageVersions.props')" />
+
+</Project>

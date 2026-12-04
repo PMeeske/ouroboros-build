@@ -102,7 +102,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-build-${{ hashFiles('**/*.csproj') }}
+          key: ${{ runner.os }}-nuget-build-${{ hashFiles('**/*.csproj', '**/packages.lock.json') }}
           restore-keys: |
             ${{ runner.os }}-nuget-build-
             ${{ runner.os }}-nuget-
@@ -145,7 +145,7 @@ jobs:
               # If any project failed, create a solution and restore via solution
               if [ "$SUCCESS" = false ]; then
                 echo "Creating temporary solution for dependency resolution..."
-                dotnet new sln -n TempBuild -o .
+                dotnet new sln -n TempBuild -o . --format sln
 
                 for project in $PROJECTS; do
                   [ -z "$project" ] && continue
@@ -179,7 +179,7 @@ jobs:
                 dotnet restore "$SOLUTION" --verbosity normal
               else
                 echo "No solution found, creating temporary solution..."
-                dotnet new sln -n TempBuild -o .
+                dotnet new sln -n TempBuild -o . --format sln
 
                 # Add all csproj files
                 find . -name "*.csproj" | while read proj; do
